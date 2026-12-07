@@ -6,6 +6,8 @@ decktrackerAPI and share this database)
 ------
 guild_settings, monitored_channels  per-guild bot configuration
 user_battletags                     registered BattleTag per (discord_id, region)
+guild_members                       which registered users are in which Discord server
+                                    (read by jeeves-api's /API/season-score?guild=)
 ldb_current_entries                 live leaderboard, one row per (region, mode, rank)
 ldb_seasons                         one row per (region, mode, season): first/last refresh
 ldb_refresh_log                     per-run refresh audit log, pruned to 14 days
@@ -103,6 +105,14 @@ async def _create_schema(conn: asyncpg.Connection) -> None:
             region      TEXT NOT NULL,
             battletag   TEXT NOT NULL,
             PRIMARY KEY (discord_id, region)
+        );
+
+        -- Registered users per Discord server, kept fresh by bot/services/guild_members.py so
+        -- jeeves-api (which has no Discord connection) can filter a leaderboard to one server.
+        CREATE TABLE IF NOT EXISTS guild_members (
+            guild_id   BIGINT NOT NULL,
+            discord_id TEXT   NOT NULL,
+            PRIMARY KEY (guild_id, discord_id)
         );
 
         -- rank_api_tokens and rank_tracker_matches are owned by the jeeves-api service
