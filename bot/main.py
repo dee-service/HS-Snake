@@ -58,6 +58,7 @@ class HsSnakeBot(commands.Bot):
         await self.load_extension("bot.commands.rank_commands")
         await self.load_extension("bot.commands.guild_lb_commands")
         await self.load_extension("bot.commands.hdttoken_commands")
+        await self.load_extension("bot.commands.guild_members_sync")
 
         # Sync slash commands (guild-scoped during dev, global in prod)
         if settings.discord_guild_id:
