@@ -93,6 +93,10 @@ async def _create_schema(conn: asyncpg.Connection) -> None:
         );
         ALTER TABLE guild_settings
             ADD COLUMN IF NOT EXISTS deck_display TEXT NOT NULL DEFAULT 'list';
+        -- Human-readable server name, only to identify a row when reading the table. Kept fresh by
+        -- bot/commands/guild_members_sync.py; NULL until the bot has seen the guild.
+        ALTER TABLE guild_settings
+            ADD COLUMN IF NOT EXISTS guild_name TEXT;
 
         CREATE TABLE IF NOT EXISTS monitored_channels (
             guild_id   BIGINT NOT NULL,

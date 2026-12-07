@@ -23,3 +23,13 @@ async def replace_guild_members(conn, guild_id: int, discord_ids: set[str]) -> N
 
 async def remove_guild(conn, guild_id: int) -> None:
     await conn.execute("DELETE FROM guild_members WHERE guild_id = $1", guild_id)
+
+
+async def update_guild_names(conn, names: dict[int, str]) -> None:
+    """Set guild_settings.guild_name for the guilds that already have a settings row."""
+    await conn.execute(
+        "UPDATE guild_settings gs SET guild_name = v.name "
+        "FROM unnest($1::bigint[], $2::text[]) AS v(id, name) "
+        "WHERE gs.guild_id = v.id AND gs.guild_name IS DISTINCT FROM v.name",
+        list(names), list(names.values()),
+    )
