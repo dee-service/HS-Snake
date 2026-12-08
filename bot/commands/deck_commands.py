@@ -91,6 +91,11 @@ def build_simple_deck_text(deck, code: str) -> str:
             icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
             lines.append(f"{icon} {entry.count}x ({entry.card.cost}) {entry.card.name}")
 
+    if deck.unknown_cards:
+        ids = ", ".join(str(e.card.dbf_id) for e in deck.unknown_cards)
+        lines.append(separator)
+        lines.append(f"⚠️ Could not identify {len(deck.unknown_cards)} card(s) (dbfId {ids}), probably too new for the card database.")
+
     lines.append(f"\n**Deck Code:**\n{code}")
     return "\n".join(lines)
 
@@ -176,6 +181,9 @@ def build_deck_embed(deck) -> discord.Embed:
     title = f"{deck.hero_class} — {deck.format_label}"
     embed = discord.Embed(title=title, colour=0x1A1A2E)
     embed.description = f"**Cost:** {total_dust:,} 💠  |  **Cards:** {deck.total_cards}"
+    if deck.unknown_cards:
+        ids = ", ".join(str(e.card.dbf_id) for e in deck.unknown_cards)
+        embed.description += f"\n⚠️ Could not identify card(s) with dbfId {ids} (too new for the card database)."
 
     type_order = ["MINION", "SPELL", "WEAPON", "LOCATION", "HERO", "OTHER"]
     grouped: dict[str, list] = {t: [] for t in type_order}

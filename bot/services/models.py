@@ -24,6 +24,7 @@ class CardInfo:
     spell_school: Optional[str] = None  # SHADOW, NATURE, FIRE, … (spells)
     how_to_earn: Optional[str] = None   # present when card was awarded for free (event, reward track, etc.)
     image_url: Optional[str] = None     # set only for cards resolved via the Blizzard API fallback
+    is_placeholder: bool = False        # True when the dbfId could not be resolved by any source
 
 
 @dataclass
@@ -44,6 +45,11 @@ class DeckInfo:
     zilliax_sideboard_cards: list = field(default_factory=list)  # List[CardEntry] — Zilliax Deluxe 3000 modules
     king_sideboard_cards: list = field(default_factory=list)  # List[CardEntry] — King of the Underbelly sideboard
     beatrix_sideboard_cards: list = field(default_factory=list)  # List[CardEntry] — Commander Beatrix chosen minion
+
+    @property
+    def unknown_cards(self) -> list:
+        """Placeholder entries for dbfIds that no card source could resolve."""
+        return [e for e in self.cards if e.card.is_placeholder]
 
     @property
     def total_cards(self) -> int:

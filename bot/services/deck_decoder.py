@@ -94,7 +94,19 @@ class DeckDecoder:
                 # fall back to Blizzard's live API before giving up on it.
                 card = await self._blizzard.get_card_by_dbf_id(dbf_id)
                 if card is None:
-                    log.warning("Unknown dbfId=%s in deck, skipping", dbf_id)
+                    log.warning("Unknown dbfId=%s in deck, using placeholder", dbf_id)
+                    card = CardInfo(
+                        dbf_id=dbf_id,
+                        card_id=f"UNKNOWN_{dbf_id}",
+                        name=f"Unknown card ({dbf_id})",
+                        cost=0,
+                        card_type="UNKNOWN",
+                        rarity="FREE",
+                        card_class="NEUTRAL",
+                        card_set="UNKNOWN",
+                        is_placeholder=True,
+                    )
+                    card_entries.append(CardEntry(card=card, count=count))
                     continue
                 log.info("Resolved dbfId=%s via Blizzard API fallback: %s", dbf_id, card.name)
             card_entries.append(CardEntry(card=card, count=count))

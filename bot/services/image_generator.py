@@ -234,6 +234,26 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
+def _placeholder_tile(card_w: int, card_h: int, dbf_id: int) -> Image.Image:
+    """Grey card-shaped tile with a '?' for a card that could not be resolved."""
+    tile = Image.new("RGBA", (card_w, card_h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    d.rounded_rectangle(
+        [0, 0, card_w - 1, card_h - 1],
+        radius=max(6, card_w // 10),
+        fill=(60, 60, 70, 235),
+        outline=(160, 160, 170, 255),
+        width=max(3, card_w // 60),
+    )
+    big = _load_font(max(12, card_w // 2))
+    d.text((card_w / 2, card_h * 0.42), "?", font=big, fill=(230, 230, 235, 255),
+           anchor="mm", stroke_width=max(1, card_w // 100), stroke_fill=(0, 0, 0, 255))
+    small = _load_font(max(8, card_w // 9))
+    d.text((card_w / 2, card_h * 0.72), f"dbfId {dbf_id}", font=small,
+           fill=(230, 230, 235, 255), anchor="mm")
+    return tile
+
+
 class ImageGenerator:
     def __init__(self, hs_client: "HSJsonClient") -> None:
         self._client = hs_client
@@ -342,6 +362,8 @@ class ImageGenerator:
         # and flagged since their frame padding doesn't match _fixed_crop.
         async def _fetch(entry: CardEntry) -> tuple[bytes | None, bool]:
             try:
+                if entry.card.is_placeholder:
+                    return None, False
                 if entry.card.image_url:
                     return await self._client.get_bytes(entry.card.image_url), True
                 return await self._client.get_card_image_bytes(
@@ -421,6 +443,10 @@ class ImageGenerator:
                     canvas.paste(im, (x, y), mask=im)
                 except Exception:
                     log.warning("Failed to render card %s", entry.card.card_id)
+
+            if entry.card.is_placeholder:
+                ph = _placeholder_tile(card_w, card_h, entry.card.dbf_id)
+                canvas.paste(ph, (x, y), mask=ph)
 
             if is_etc_sideboard:
                 tint = Image.new("RGBA", (card_w, card_h), ETC_SIDEBOARD_TINT)
