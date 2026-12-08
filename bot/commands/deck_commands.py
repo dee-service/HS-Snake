@@ -10,7 +10,7 @@ from discord.ext import commands
 
 from bot.services.deck_decoder import DeckDecoder
 from bot.services.hs_json_client import HSJsonClient
-from bot.services.image_generator import ImageGenerator
+from bot.services.image_generator import ImageGenerator, _dust_cost as _image_dust_cost
 
 log = logging.getLogger(__name__)
 
@@ -30,16 +30,16 @@ FORMAT_LABELS = {
 }
 
 
-def _dust_cost(rarity: str, count: int) -> int:
-    costs = {"FREE": 0, "COMMON": 40, "RARE": 100, "EPIC": 400, "LEGENDARY": 1600}
-    per_copy = costs.get(rarity, 0)
-    if rarity == "LEGENDARY":
-        return per_copy
-    return per_copy * count
-
-
 def _total_dust(deck) -> int:
-    return sum(_dust_cost(e.card.rarity.upper(), e.count) for e in deck.cards)
+    """Same calculation as the /deckimage footer: main cards plus every sideboard card."""
+    entries = [
+        *deck.cards,
+        *deck.etc_sideboard_cards,
+        *deck.zilliax_sideboard_cards,
+        *deck.king_sideboard_cards,
+        *deck.beatrix_sideboard_cards,
+    ]
+    return sum(_image_dust_cost(e.card, e.count) for e in entries)
 
 
 def build_simple_deck_text(deck, code: str) -> str:
