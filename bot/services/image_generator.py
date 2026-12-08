@@ -120,6 +120,13 @@ KING_DBF_ID = 125998
 KING_BRACKET_COLOR  = (200, 120,  60, 230)   # bronze
 KING_SIDEBOARD_TINT = (255, 220, 180, 110)   # pale amber overlay
 
+# ── Commander Beatrix dbfId ────────────────────────────────────────────
+# The chosen 2-cost minion is placed immediately after Commander Beatrix
+# and rendered with a pale red overlay + a crimson bracket around the group.
+BEATRIX_DBF_ID = 126621
+BEATRIX_BRACKET_COLOR  = (220,  60,  60, 230)   # crimson
+BEATRIX_SIDEBOARD_TINT = (255, 200, 200, 110)   # pale red overlay
+
 
 
 def _fixed_crop(im: Image.Image) -> Image.Image:
@@ -251,6 +258,11 @@ class ImageGenerator:
             if deck.king_sideboard_cards else []
         )
 
+        sorted_beatrix_side = (
+            sorted(deck.beatrix_sideboard_cards, key=lambda e: (e.card.cost, e.card.name))
+            if deck.beatrix_sideboard_cards else []
+        )
+
         # ── Build flat entries list ────────────────────────────────────
         # ETC/Zilliax/King sideboard cards are injected immediately after their owner.
         # Fabled companions are already included in sorted_main (deck.cards).
@@ -261,6 +273,8 @@ class ImageGenerator:
         zilliax_group_size: int = 0
         king_group_start: int | None = None
         king_group_size: int = 0
+        beatrix_group_start: int | None = None
+        beatrix_group_size: int = 0
 
         for e in sorted_main:
             card_idx = len(entries)
@@ -277,7 +291,14 @@ class ImageGenerator:
                 king_group_start = card_idx
                 king_group_size = 1 + len(sorted_king_side)
 
+            if e.card.dbf_id == BEATRIX_DBF_ID and beatrix_group_start is None and sorted_beatrix_side:
+                beatrix_group_start = card_idx
+                beatrix_group_size = 1 + len(sorted_beatrix_side)
+
             entries.append(e)
+
+            if e.card.dbf_id == BEATRIX_DBF_ID and sorted_beatrix_side and beatrix_group_start == card_idx:
+                entries.extend(sorted_beatrix_side)
 
             if e.card.dbf_id == ETC_DBF_ID and sorted_etc_side and etc_group_start == card_idx:
                 entries.extend(sorted_etc_side)
@@ -339,6 +360,7 @@ class ImageGenerator:
         etc_group_positions: list[tuple[int, int]] = []
         zilliax_group_positions: list[tuple[int, int]] = []
         king_group_positions: list[tuple[int, int]] = []
+        beatrix_group_positions: list[tuple[int, int]] = []
 
         for idx, (entry, (raw, from_blizzard)) in enumerate(zip(entries, image_data)):
             x = left_margin + (idx % cols) * card_w
@@ -371,6 +393,15 @@ class ImageGenerator:
             if in_king_group:
                 king_group_positions.append((x, y))
 
+            # Commander Beatrix group membership
+            in_beatrix_group = (
+                beatrix_group_start is not None
+                and beatrix_group_start <= idx < beatrix_group_start + beatrix_group_size
+            )
+            is_beatrix_sideboard = in_beatrix_group and idx > beatrix_group_start
+            if in_beatrix_group:
+                beatrix_group_positions.append((x, y))
+
             # ── Count label — pasted BEFORE the card so the card image
             #    covers its top; the bottom protrudes below the card frame.
             if entry.count >= 2:
@@ -401,6 +432,10 @@ class ImageGenerator:
 
             if is_king_sideboard:
                 tint = Image.new("RGBA", (card_w, card_h), KING_SIDEBOARD_TINT)
+                canvas.paste(tint, (x, y), mask=tint)
+
+            if is_beatrix_sideboard:
+                tint = Image.new("RGBA", (card_w, card_h), BEATRIX_SIDEBOARD_TINT)
                 canvas.paste(tint, (x, y), mask=tint)
 
         # ── ETC group bracket ─────────────────────────────────────────
@@ -445,6 +480,21 @@ class ImageGenerator:
                 bracket_draw.rectangle(
                     [min(xs) - pad, ry - pad, max(xs) + card_w + pad, ry + card_h + pad],
                     outline=KING_BRACKET_COLOR,
+                    width=bw,
+                )
+
+        # ── Commander Beatrix group bracket ───────────────────────────
+        if beatrix_group_positions:
+            bracket_draw = ImageDraw.Draw(canvas)
+            pad = max(3, card_w // 120)
+            bw  = max(5, card_w // 80)
+            rows_map = {}
+            for (px, py) in beatrix_group_positions:
+                rows_map.setdefault(py, []).append(px)
+            for ry, xs in rows_map.items():
+                bracket_draw.rectangle(
+                    [min(xs) - pad, ry - pad, max(xs) + card_w + pad, ry + card_h + pad],
+                    outline=BEATRIX_BRACKET_COLOR,
                     width=bw,
                 )
 

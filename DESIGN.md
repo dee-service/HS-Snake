@@ -671,7 +671,7 @@ The bot requests images through the Nginx endpoint (`http://cache/...`) rather t
 
 | Container | Image | Role |
 |---|---|---|
-| `hs-snake-bot` | `ghcr.io/deesnow/hs-snake:<tag>` | Discord bot process |
+| `hs-snake-bot` | `ghcr.io/dee-service/hs-snake:<tag>` | Discord bot process |
 | `hs-snake-cache` | `nginx:1.27-alpine` | Card image proxy/cache |
 | `hs-snake-postgres` | `postgres:16-alpine` | Persistent database |
 
@@ -692,7 +692,7 @@ CI computes the version with `git describe --tags --match 'v*.*.*'` (leading `v`
 ```yaml
 services:
   bot:
-    image: ghcr.io/deesnow/hs-snake:${BOT_TAG:-latest}
+    image: ghcr.io/dee-service/hs-snake:${BOT_TAG:-latest}
     env_file: .env
     depends_on:
       cache: { condition: service_healthy }
