@@ -183,7 +183,7 @@ docker exec hs-snake-postgres-1 psql -U hs-snake_user -d hs-snake_db -c \
   `requirements.txt`, `Dockerfile`, and this design doc all live under one
   top-level folder rather than being spread across the repo root/`docker/`
   the way the bot's build is). Published as
-  `ghcr.io/deesnow/hs-snake-rank-api`.
+  `ghcr.io/dee-service/hs-snake-rank-api`.
 - **`cloudflared`** — official `cloudflare/cloudflared` image, runs
   `tunnel --no-autoupdate run`, authenticated purely via a `TUNNEL_TOKEN`
   environment variable (sourced from `.env`, same pattern as the bot's
@@ -241,7 +241,7 @@ Cloudflare Tunnel token:
 
 ### Phase 3 — CI ✅
 - [x] `docker-publish.yml` matrix-builds and publishes
-      `ghcr.io/deesnow/hs-snake-rank-api` alongside the bot image.
+      `ghcr.io/dee-service/hs-snake-rank-api` alongside the bot image.
 
 ### Phase 4 — Token lifecycle (bot-side) ✅
 - [x] `/hdttoken` bot command: issues a token on first use, requires

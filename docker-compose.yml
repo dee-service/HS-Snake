@@ -2,7 +2,7 @@ services:
 
   # ── Discord Bot ────────────────────────────────────────────────────
   bot:
-    image: ghcr.io/deesnow/hs-snake:${BOT_TAG:-latest}
+    image: ghcr.io/dee-service/hs-snake:${BOT_TAG:-latest}
     pull_policy: always
     env_file: .env
     environment:
@@ -46,7 +46,7 @@ services:
   # route (http://rank-api:8000), and Cloudflare's URL validator rejects
   # underscores there even though Docker's own DNS tolerates them.
   rank-api:
-    image: ghcr.io/deesnow/hs-snake-rank-api:${RANK_API_TAG:-latest}
+    image: ghcr.io/dee-service/hs-snake-rank-api:${RANK_API_TAG:-latest}
     pull_policy: always
     env_file: .env
     environment:
@@ -70,7 +70,7 @@ services:
 
   # ── Static promo website ─────────────────────────────────────────────
   www:
-    image: ghcr.io/deesnow/hs-snake-www:${WWW_TAG:-latest}
+    image: ghcr.io/dee-service/hs-snake-www:${WWW_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
     networks:

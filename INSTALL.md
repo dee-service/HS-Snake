@@ -108,11 +108,11 @@ mkdir -p log data docker/cache pgdata
 
 ```bash
 # docker-compose.yml — defines bot + nginx cache + postgres services
-curl -O https://raw.githubusercontent.com/deesnow/hs-snake/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/dee-service/hs-snake/main/docker-compose.yml
 
 # nginx.conf — card image proxy cache configuration
 curl --create-dirs -o docker/cache/nginx.conf \
-     https://raw.githubusercontent.com/deesnow/hs-snake/main/docker/cache/nginx.conf
+     https://raw.githubusercontent.com/dee-service/hs-snake/main/docker/cache/nginx.conf
 ```
 
 ### A.4 — Create the `.env` file
@@ -129,7 +129,7 @@ Paste your values from Step 2. Save with `Ctrl+O` then `Ctrl+X`.
 docker compose up -d
 ```
 
-Docker pulls `ghcr.io/deesnow/hs-snake:latest`, `postgres:16-alpine`, and `nginx:1.27-alpine` on first run, starts all containers, and creates the database schema automatically.
+Docker pulls `ghcr.io/dee-service/hs-snake:latest`, `postgres:16-alpine`, and `nginx:1.27-alpine` on first run, starts all containers, and creates the database schema automatically.
 
 **Verify all containers are running:**
 
@@ -141,7 +141,7 @@ Expected output:
 
 ```
 NAME                  IMAGE                             STATUS
-hs-snake-bot-1        ghcr.io/deesnow/hs-snake:latest   Up X seconds
+hs-snake-bot-1        ghcr.io/dee-service/hs-snake:latest   Up X seconds
 hs-snake-cache-1      nginx:1.27-alpine                 Up X seconds (healthy)
 hs-snake-postgres-1   postgres:16-alpine                Up X seconds (healthy)
 ```
@@ -178,7 +178,7 @@ docker run -d --name hs-snake-pg \
 **Clone and set up:**
 
 ```bash
-git clone https://github.com/deesnow/hs-snake.git
+git clone https://github.com/dee-service/hs-snake.git
 cd hs-snake
 ```
 
