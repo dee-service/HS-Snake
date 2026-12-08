@@ -6,6 +6,8 @@ decktrackerAPI and share this database)
 ------
 guild_settings, monitored_channels  per-guild bot configuration
 user_battletags                     registered BattleTag per (discord_id, region)
+guild_members                       which registered users are in which Discord server
+                                    (read by jeeves-api's /API/season-score?guild=)
 ldb_current_entries                 live leaderboard, one row per (region, mode, rank)
 ldb_seasons                         one row per (region, mode, season): first/last refresh
 ldb_refresh_log                     per-run refresh audit log, pruned to 14 days
@@ -91,6 +93,10 @@ async def _create_schema(conn: asyncpg.Connection) -> None:
         );
         ALTER TABLE guild_settings
             ADD COLUMN IF NOT EXISTS deck_display TEXT NOT NULL DEFAULT 'list';
+        -- Human-readable server name, only to identify a row when reading the table. Kept fresh by
+        -- bot/commands/guild_members_sync.py; NULL until the bot has seen the guild.
+        ALTER TABLE guild_settings
+            ADD COLUMN IF NOT EXISTS guild_name TEXT;
 
         CREATE TABLE IF NOT EXISTS monitored_channels (
             guild_id   BIGINT NOT NULL,
@@ -105,19 +111,18 @@ async def _create_schema(conn: asyncpg.Connection) -> None:
             PRIMARY KEY (discord_id, region)
         );
 
-        -- Bearer tokens for RankTrackerAPI (decktrackerAPI/), shared with the bot via
-        -- the same Postgres instance. Authoritative schema lives in
-        -- decktrackerAPI/decktrackerAPI/db.py — mirrored here defensively so /hdttoken
-        -- works even if this table hasn't been created by that service yet.
-        CREATE TABLE IF NOT EXISTS rank_api_tokens (
-            id           SERIAL PRIMARY KEY,
-            discord_id   TEXT NOT NULL,
-            token_hash   TEXT NOT NULL UNIQUE,
-            label        TEXT,
-            created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-            revoked_at   TIMESTAMPTZ,
-            last_used_at TIMESTAMPTZ
+        -- Registered users per Discord server, kept fresh by bot/services/guild_members.py so
+        -- jeeves-api (which has no Discord connection) can filter a leaderboard to one server.
+        CREATE TABLE IF NOT EXISTS guild_members (
+            guild_id   BIGINT NOT NULL,
+            discord_id TEXT   NOT NULL,
+            PRIMARY KEY (guild_id, discord_id)
         );
+
+        -- rank_api_tokens and rank_tracker_matches are owned by the jeeves-api service
+        -- (jeeves-api/decktrackerAPI/db.py creates and migrates them). The bot only reads and
+        -- writes them (/hdttoken, /rank), so it must not create them here; jeeves-deploy starts
+        -- the bot after rank-api is healthy.
 
         -- Live upsert table: one row per (region, mode, rank), always current.
         CREATE TABLE IF NOT EXISTS ldb_current_entries (
@@ -174,6 +179,13 @@ async def _create_schema(conn: asyncpg.Connection) -> None:
             rating      INTEGER,
             observed_at TIMESTAMPTZ NOT NULL
         );
+
+        -- Season record at the time of a plugin-uploaded match (HSJeeves schemaVersion 2),
+        -- copied by tracker_ingest so wins/games/streak history is available for charts and
+        -- trends. Additive and nullable: leaderboard-scrape rows and older matches stay NULL.
+        ALTER TABLE player_rank_log ADD COLUMN IF NOT EXISTS season_wins  INTEGER;
+        ALTER TABLE player_rank_log ADD COLUMN IF NOT EXISTS season_games INTEGER;
+        ALTER TABLE player_rank_log ADD COLUMN IF NOT EXISTS win_streak   INTEGER;
 
         CREATE INDEX IF NOT EXISTS idx_prl
             ON player_rank_log (battletag, region, mode, season_id, observed_at DESC);

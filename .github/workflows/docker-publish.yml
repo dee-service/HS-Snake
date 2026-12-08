@@ -14,21 +14,12 @@ jobs:
       packages: write         # required to push to GHCR
 
     strategy:
-      fail-fast: false
       matrix:
         include:
           - name: bot
             image: ghcr.io/dee-service/hs-snake
             context: .
             file: docker/bot/Dockerfile
-          - name: rank-api
-            image: ghcr.io/dee-service/hs-snake-rank-api
-            context: ./decktrackerAPI
-            file: decktrackerAPI/Dockerfile
-          - name: www
-            image: ghcr.io/dee-service/hs-snake-www
-            context: .
-            file: www/Dockerfile
 
     steps:
       - name: Checkout
@@ -62,6 +53,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=rc,enable=${{ github.ref == 'refs/heads/rc' }}
             type=raw,value=${{ github.ref_name }}
+            type=raw,value=${{ steps.version.outputs.value }},enable=${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
