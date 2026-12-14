@@ -176,12 +176,14 @@ async def fetch_season_stats(conn, battletag, region, since):
     rank_tracker_matches row that carries season stats (schemaVersion 2 uploads) and
     ended at or after `since` (the start of the current season).
 
-    Returns {"standard": {"wins", "games", "streak"}, "wild": {...}}; a format is
-    missing when there is no usable row. `streak` can be None.
+    Returns {"standard": {"wins", "games", "streak", "best_streak"}, "wild": {...}}; a
+    format is missing when there is no usable row. `streak` can be None. `best_streak` is
+    the highest win streak seen in any of the season's uploads for that format.
     """
     rows = await conn.fetch(
         """
-        SELECT DISTINCT ON (format) format, season_wins, season_games, win_streak
+        SELECT DISTINCT ON (format) format, season_wins, season_games, win_streak,
+               MAX(win_streak) OVER (PARTITION BY format) AS best_streak
         FROM rank_tracker_matches
         WHERE LOWER(player_battletag) = LOWER($1)
           AND region = $2
@@ -198,6 +200,7 @@ async def fetch_season_stats(conn, battletag, region, since):
             "wins": row["season_wins"],
             "games": row["season_games"],
             "streak": row["win_streak"],
+            "best_streak": row["best_streak"],
         }
         for row in rows
     }
@@ -205,7 +208,7 @@ async def fetch_season_stats(conn, battletag, region, since):
 
 def format_season_stats(stats):
     """
-    (record, win_rate, streak) display strings for one format's stats dict, or None
+    (record, win_rate, streak, best_streak) display strings for one format's stats dict, or None
     when there is nothing to show. Individual missing values become "-".
     """
     if not stats or stats.get("games") is None or stats.get("wins") is None:
@@ -213,4 +216,10 @@ def format_season_stats(stats):
     wins, games, streak = stats["wins"], stats["games"], stats.get("streak")
     record = f"{wins}/{games}"
     win_rate = f"{wins / games * 100:.1f}%" if games > 0 else "-"
-    return record, win_rate, ("-" if streak is None else str(streak))
+    best = stats.get("best_streak")
+    # The current streak is 0 after a loss, so the best is never shown below it.
+    if streak is not None and (best is None or streak > best):
+        best = streak
+    return (record, win_rate,
+            "-" if streak is None else str(streak),
+            "-" if best is None else str(best))
