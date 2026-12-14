@@ -8,19 +8,15 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from bot.commands.deck_check_ui import RARITY_ICON, AccountPicker, build_check_text, build_deck_text
+from bot.services.collection_data import CollectionAccount, list_collection_accounts, owned_copies
+from bot.services.db import get_db
+from bot.services.deck_check import all_entries, check_deck
 from bot.services.deck_decoder import DeckDecoder
 from bot.services.hs_json_client import HSJsonClient
 from bot.services.image_generator import ImageGenerator, _dust_cost as _image_dust_cost
 
 log = logging.getLogger(__name__)
-
-RARITY_ICON = {
-    "FREE":      "⚪",
-    "COMMON":    "⚪",
-    "RARE":      "🔵",
-    "EPIC":      "🟣",
-    "LEGENDARY": "🟡",
-}
 
 FORMAT_LABELS = {
     1: "Wild",
@@ -43,61 +39,8 @@ def _total_dust(deck) -> int:
 
 
 def build_simple_deck_text(deck, code: str) -> str:
-    """Return the simplified plain-text deck list matching the HS export style."""
-    sorted_entries = sorted(deck.cards, key=lambda e: (e.card.cost, e.card.name))
-
-    # Longest card line for separator length (icon + count + cost + name)
-    longest = max(
-        (len(f"{entry.count}x ({entry.card.cost}) {entry.card.name}") for entry in sorted_entries),
-        default=20,
-    )
-    separator = "─" * (longest + 4)  # +4 for the icon and spacing
-
-    lines = [
-        f"# **{deck.hero_class}**",
-        f"**Cost:** {_total_dust(deck):,} 💠",
-        f"**Format:** {deck.format_label}",
-        separator,
-    ]
-    for entry in sorted_entries:
-        icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
-        lines.append(f"{icon} {entry.count}x ({entry.card.cost}) {entry.card.name}")
-
-    if deck.etc_sideboard_cards:
-        lines.append(separator)
-        lines.append("**E.T.C. Band Manager:**")
-        for entry in sorted(deck.etc_sideboard_cards, key=lambda e: e.card.name):
-            icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
-            lines.append(f"{icon} ({entry.card.cost}) {entry.card.name}")
-
-    if deck.zilliax_sideboard_cards:
-        lines.append(separator)
-        lines.append("**Zilliax Deluxe 3000 modules:**")
-        for entry in sorted(deck.zilliax_sideboard_cards, key=lambda e: e.card.cost):
-            icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
-            lines.append(f"{icon} ({entry.card.cost}) {entry.card.name}")
-
-    if deck.king_sideboard_cards:
-        lines.append(separator)
-        lines.append("**King of the Underbelly:**")
-        for entry in sorted(deck.king_sideboard_cards, key=lambda e: e.card.name):
-            icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
-            lines.append(f"{icon} ({entry.card.cost}) {entry.card.name}")
-
-    if deck.beatrix_sideboard_cards:
-        lines.append(separator)
-        lines.append("**Commander Beatrix:**")
-        for entry in sorted(deck.beatrix_sideboard_cards, key=lambda e: e.card.name):
-            icon = RARITY_ICON.get(entry.card.rarity.upper(), "⚪")
-            lines.append(f"{icon} {entry.count}x ({entry.card.cost}) {entry.card.name}")
-
-    if deck.unknown_cards:
-        ids = ", ".join(str(e.card.dbf_id) for e in deck.unknown_cards)
-        lines.append(separator)
-        lines.append(f"⚠️ Could not identify {len(deck.unknown_cards)} card(s) (dbfId {ids}), probably too new for the card database.")
-
-    lines.append(f"\n**Deck Code:**\n{code}")
-    return "\n".join(lines)
+    """The plain deck list (no collection data). Same layout as the collection check, see deck_check_ui."""
+    return build_deck_text(deck, code)
 
 
 TYPE_LABELS = {
@@ -241,14 +184,49 @@ class DeckCommands(commands.Cog):
         self.decoder = DeckDecoder(self.hs_client)
         self.image_gen = ImageGenerator(self.hs_client)
 
-    @app_commands.command(name="deck", description="Show a simple card list for a Hearthstone deck code.")
+    async def _accounts_with_collection(self, user_id: int) -> list[CollectionAccount]:
+        """The user's accounts that have an uploaded collection. Any DB trouble (or tables that do not exist yet)
+        means none, so /deck keeps working as the plain list."""
+        try:
+            async with get_db() as conn:
+                return await list_collection_accounts(conn, str(user_id))
+        except Exception:
+            log.warning("collection lookup failed, showing the plain deck list", exc_info=True)
+            return []
+
+    async def check_text(self, code: str, account: CollectionAccount) -> str:
+        """The deck list with the cards this account lacks marked."""
+        deck = await self.decoder.decode(code.strip())
+        companions: set[str] = set()
+        for entry in all_entries(deck):
+            if not entry.card.is_placeholder:
+                companions.update(c.card_id for c in await self.hs_client.get_fabled_companions(entry.card.card_id))
+        async with get_db() as conn:
+            owned = await owned_copies(conn, account.collection_id)
+        return build_check_text(deck, check_deck(deck, owned, frozenset(companions)), code.strip(), account)
+
+    @app_commands.command(name="deck", description="Show a card list for a Hearthstone deck code (missing cards marked if you synced your collection).")
     @app_commands.describe(code="The Hearthstone deck code to decode")
     async def deck(self, interaction: discord.Interaction, code: str) -> None:
         log.info("/deck user=%s guild=%s channel=%s code=%.40s", interaction.user, interaction.guild_id, interaction.channel_id, code.strip())
+        accounts = await self._accounts_with_collection(interaction.user.id)
+        log.info("/deck collection accounts found: %d (discord id ends %s)", len(accounts), str(interaction.user.id)[-3:])
+
+        if len(accounts) > 1:
+            # Private choice; the list itself is posted publicly by the picker.
+            await interaction.response.send_message(
+                "You have more than one account with a synced collection. Which one should I check?",
+                view=AccountPicker(self.check_text, code, accounts), ephemeral=True,
+            )
+            return
+
         await interaction.response.send_message("⏳ Decoding deck…")
         try:
-            deck = await self.decoder.decode(code.strip())
-            text = build_simple_deck_text(deck, code.strip())
+            if accounts:
+                text = await self.check_text(code, accounts[0])
+            else:
+                deck = await self.decoder.decode(code.strip())
+                text = build_simple_deck_text(deck, code.strip())
             await interaction.edit_original_response(content=text)
         except ValueError as exc:
             await interaction.edit_original_response(content=f"❌ Invalid deck code: {exc}")

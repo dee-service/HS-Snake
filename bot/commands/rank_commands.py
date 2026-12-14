@@ -574,8 +574,10 @@ class RankCommands(commands.Cog):
         lines = [header, f"{mode_label}  ->  {rank_str}", f"Season Score: {season_score}"]
         shown = rank_tracker_data.format_season_stats(season.get(mode.lower()))
         if shown:
-            record, win_rate, streak = shown
-            lines.append(f"Season Record: {record} ({win_rate})  ·  Win Streak: {streak}")
+            record, win_rate, streak, best = shown
+            lines.append(
+                f"Season Record: {record} ({win_rate})  ·  Win Streak: {streak}  ·  Best Streak: {best}"
+            )
         return "\n".join(lines)
 
     async def _section_default(self, battletag, region):
@@ -621,7 +623,7 @@ class RankCommands(commands.Cog):
         wild_season_stats = rank_tracker_data.format_season_stats(season.get("wild"))
         season_rows = []
         if std_season_stats or wild_season_stats:
-            for label, i in (("Season W/G", 0), ("Win Rate", 1), ("Win Streak", 2)):
+            for label, i in (("Season W/G", 0), ("Win Rate", 1), ("Win Streak", 2), ("Best Streak", 3)):
                 season_rows.append((
                     label,
                     std_season_stats[i] if std_season_stats else "-",

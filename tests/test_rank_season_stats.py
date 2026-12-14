@@ -18,9 +18,11 @@ from bot.services.rank_tracker_data import format_season_stats, season_start_utc
 # ── helpers ────────────────────────────────────────────────────────────────
 
 def test_format_season_stats():
-    assert format_season_stats({"wins": 107, "games": 199, "streak": 2}) == ("107/199", "53.8%", "2")
-    assert format_season_stats({"wins": 0, "games": 5, "streak": 0}) == ("0/5", "0.0%", "0")
-    assert format_season_stats({"wins": 5, "games": 5, "streak": 5}) == ("5/5", "100.0%", "5")
+    assert format_season_stats({"wins": 107, "games": 199, "streak": 2}) == ("107/199", "53.8%", "2", "2")
+    # best streak of the season outlives a reset current streak
+    assert format_season_stats({"wins": 77, "games": 197, "streak": 0, "best_streak": 7}) == ("77/197", "39.1%", "0", "7")
+    assert format_season_stats({"wins": 0, "games": 5, "streak": 0}) == ("0/5", "0.0%", "0", "0")
+    assert format_season_stats({"wins": 5, "games": 5, "streak": 5}) == ("5/5", "100.0%", "5", "5")
 
 
 def test_format_season_stats_hides_missing_values():
@@ -29,9 +31,9 @@ def test_format_season_stats_hides_missing_values():
     assert format_season_stats({"wins": None, "games": None, "streak": None}) is None
     assert format_season_stats({"wins": 3, "games": None, "streak": 1}) is None
     # streak alone missing: the record is still shown
-    assert format_season_stats({"wins": 3, "games": 4, "streak": None}) == ("3/4", "75.0%", "-")
+    assert format_season_stats({"wins": 3, "games": 4, "streak": None}) == ("3/4", "75.0%", "-", "-")
     # zero games must not divide by zero
-    assert format_season_stats({"wins": 0, "games": 0, "streak": 0}) == ("0/0", "-", "0")
+    assert format_season_stats({"wins": 0, "games": 0, "streak": 0}) == ("0/0", "-", "0", "0")
 
 
 def test_season_start_is_first_of_month_utc():
@@ -137,3 +139,14 @@ async def test_single_mode_line(cog, monkeypatch):
     _season(monkeypatch, {})
     assert "Season Record" not in await cog._section_single("Deesnow#2794", "EU", "standard", "Standard")
     assert "Season Record" not in await cog._section_single("Deesnow#2794", "EU", "classic", "Classic")
+
+
+@pytest.mark.asyncio
+async def test_best_streak_survives_a_reset(cog, monkeypatch):
+    stats = {"wild": {"wins": 77, "games": 197, "streak": 0, "best_streak": 7}}
+    _season(monkeypatch, stats)
+    text = await cog._section_default("Deesnow#2794", "EU")
+    row = next(l for l in text.splitlines() if "Best Streak" in l)
+    assert row.split()[-2:] == ["-", "7"]
+    single = await cog._section_single("Deesnow#2794", "EU", "wild", "Wild")
+    assert "Win Streak: 0  ·  Best Streak: 7" in single
